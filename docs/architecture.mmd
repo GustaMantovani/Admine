@@ -1,0 +1,211 @@
+---
+config:
+  flowchart:
+    curve: linear
+---
+flowchart TB
+    subgraph LEGEND["Legenda"]
+        L_PORT{{Porta}}
+        L_ADAPTER[Adapter]
+        L_REGISTRY[Registry]
+        L_FUTURE[Futuro]
+        L_SERVICE[Service]
+        L_EXTERNAL[["Sistema externo"]]
+        L_INFRA["platform/ e lib/"]
+        L_ENTRY["Entrada e commands/"]
+    end
+
+    subgraph EXT_IN["Mensageiros externos (n instâncias de cada)"]
+        DC[[Discord]]
+        TG[[Telegram]]
+        EM[["E-mail / Gmail"]]
+        MX[[Matrix]]
+        SL[[Slack]]
+        WA[[WhatsApp]]
+    end
+
+    USER_CLI(["Operador no host"])
+    HTTP_CLIENT(["Cliente HTTP"])
+
+    subgraph ADMINE["Admine — processo Bun único"]
+        direction TB
+
+        subgraph ENTRY["entrypoints/"]
+            ROOT["composition-root.ts<br/>constrói e liga tudo (DI explícita)"]
+            DAEMON[daemon.ts]
+            CLI["cli.ts<br/>principal: cli"]
+            HTTPAPP["http/app.ts — Hono<br/>/api/v1 + rotas contribuídas<br/>principal: http"]
+        end
+
+        subgraph MSG["modules/messaging"]
+            MREG[MessengerRegistry]
+            MPORT{{Messenger}}
+            MADP["discord · telegram · email · matrix · slack · whatsapp"]
+            DRAR["DiscordRoleAdminRepository<br/>opcional, junto do adapter discord"]
+            BCAST[BroadcastService]
+        end
+
+        subgraph CMD["commands/"]
+            CATALOG["catalog — CommandDefinition<br/>nome · args zod · papel · handler"]
+            DISPATCHER["dispatcher<br/>valida → autoriza → resolve servidor → executa"]
+        end
+
+        subgraph ACC["modules/access"]
+            AUTHZ["AuthorizationService<br/>única regra de autorização"]
+            ACCREG["AccessRegistry<br/>SourceId → AdminRepository + ChannelRepository"]
+            ADMREPO{{"AdminRepository<br/>uma por instância"}}
+            ADMSQL[SqliteAdminRepository]
+            ADMNODB["LocalTrustAdminRepository · TokenAdminRepository<br/>(sem banco)"]
+            CHREPO{{"ChannelRepository<br/>uma por instância"}}
+            CHSQL[SqliteChannelRepository]
+        end
+
+        subgraph SRV["modules/servers"]
+            SSVC[ServersService]
+            REG["ServerRegistry<br/>id Admine · nome · porta de jogo"]
+            PALLOC["PortAllocator<br/>mutex + BEGIN IMMEDIATE + PK port"]
+            SREPO{{ServerRepository}}
+            PREPO{{PortReservationRepository}}
+            SSQL["sqlite<br/>registro de servidores · reservas de portas"]
+            RECON[Reconciliação]
+            ORCH{{"ServerOrchestrator<br/>núcleo + capacidades files/backup/update/clone"}}
+            CRAFTY["crafty<br/>HTTP + webhooks<br/>comandos Java via RCON"]
+            GRPC["grpc — futuro"]
+            LOCAL["local — futuro"]
+        end
+
+        subgraph NET["modules/networks — n instâncias de rede"]
+            NSVC[NetworksService]
+            WATCH["HostAddressWatcher<br/>um por rede"]
+            NREG["NetworkRegistry<br/>NetworkId → Network"]
+            NPROV{{"Network<br/>+ capacidade MemberControl"}}
+            ZT["zerotier<br/>n redes"]
+            TS["tailscale<br/>n redes"]
+            PUB["public<br/>IP público"]
+            LAN["lan<br/>interfaces locais"]
+            HSREPO{{HostStateRepository}}
+            NSQL["sqlite<br/>estado do host por rede"]
+        end
+
+        subgraph LIB["lib/"]
+            RCONLIB[RconClient]
+            PROPLIB[PropertiesFileEditor]
+        end
+
+        subgraph PLATFORM["platform/"]
+            BUS[/"EventBus<br/>em memória, tipado"/]
+            ROUTES["RouteContribution<br/>http/route-contribution.ts"]
+            CFG["Config<br/>admine.toml + zod"]
+            DB[("SQLite<br/>tabelas prefixadas por módulo")]
+            LOG[Logger]
+        end
+    end
+
+    CRAFTY_SVC[["Crafty Controller"]]
+    AGENT[["Agente gRPC<br/>repo separado"]]
+    MC[["Servidores de jogo<br/>Java · Bedrock · Hytale"]]
+    ZT_API[["ZeroTier Central"]]
+    TS_API[["Tailscale API"]]
+
+    %% Entrada
+    DC & TG & EM & MX & SL & WA <--> MADP
+    USER_CLI --> CLI
+    HTTP_CLIENT --> HTTPAPP
+    MADP -- "comandos recebidos (resposta volta no retorno)" --> DISPATCHER
+    MREG -- "start/stop e broadcast" --> MPORT
+    MPORT --> MADP
+    CLI --> DISPATCHER
+    HTTPAPP --> DISPATCHER
+    DISPATCHER --> CATALOG
+
+    %% Autorização
+    DISPATCHER --> AUTHZ
+    AUTHZ --> ACCREG
+    ACCREG --> ADMREPO
+    ACCREG --> CHREPO
+    ADMREPO --> ADMSQL
+    ADMREPO --> ADMNODB
+    CHREPO --> CHSQL
+    DRAR -- "implementa (opcional)" --> ADMREPO
+    DRAR -- "consulta cargos dos membros" --> DC
+    MREG -- "registerSource (repositories de cada instância)" --> AUTHZ
+
+    %% Casos de uso
+    CATALOG --> SSVC
+    CATALOG --> NSVC
+    CATALOG --> AUTHZ
+
+    %% Servers
+    SSVC --> REG
+    SSVC --> PALLOC
+    REG --> SREPO --> SSQL
+    PALLOC --> PREPO --> SSQL
+    SSVC --> RECON
+    RECON --> REG
+    RECON --> ORCH
+    RECON --> PALLOC
+    SSVC --> ORCH
+    ORCH -- "onStatusChange (callback)" --> SSVC
+    ORCH --> CRAFTY
+    ORCH -.-> GRPC
+    ORCH -.-> LOCAL
+    CRAFTY <--> CRAFTY_SVC
+    CRAFTY --> RCONLIB
+    SSVC -- "GameType usa" --> PROPLIB
+    RCONLIB -- RCON --> MC
+    GRPC -.-> AGENT
+    CRAFTY_SVC --> MC
+    AGENT -.-> MC
+    LOCAL -.-> MC
+    CRAFTY_SVC -- webhooks --> HTTPAPP
+    HTTPAPP -- "monta as rotas" --> ROUTES
+    CRAFTY -- "contribui a rota de webhook" --> ROUTES
+
+    %% Redes
+    NSVC --> NREG
+    WATCH --> NREG
+    WATCH -- "endereços mudaram" --> NSVC
+    NREG --> NPROV
+    NPROV --> ZT --> ZT_API
+    NPROV --> TS --> TS_API
+    NPROV --> PUB
+    NPROV --> LAN
+    NSVC --> HSREPO --> NSQL
+
+    %% Eventos
+    SSVC -- "server.* (started/stopped/crashed/backupCompleted/portsChanged)" --> BUS
+    NSVC -- network.hostAddressesChanged --> BUS
+    BUS --> BCAST
+    BCAST -- "listAuthorizedChannels" --> AUTHZ
+    BCAST -- "broadcast para todos os canais autorizados" --> MREG
+
+    %% Persistência (só adapters sqlite e a tabela de RCON do Crafty)
+    SSQL & ADMSQL & CHSQL & NSQL --> DB
+    CRAFTY -- "servers_crafty_rcon" --> DB
+
+    %% Wiring
+    DAEMON --> ROOT
+    DAEMON -- "roda as migrations" --> DB
+    DAEMON -- "reconcilia no boot" --> RECON
+    DAEMON -- "liga os watchers" --> WATCH
+    DAEMON -- "startAll()" --> MREG
+    DAEMON -- "sobe o HTTP" --> HTTPAPP
+    CLI --> ROOT
+
+    classDef port fill:#fff3cd,stroke:#b8860b,color:#000
+    classDef adapter fill:#cfe8ff,stroke:#2563eb,color:#000
+    classDef registry fill:#e9d5ff,stroke:#7c3aed,color:#000
+    classDef service fill:#d1fae5,stroke:#059669,color:#000
+    classDef external fill:#ffedd5,stroke:#ea580c,color:#000
+    classDef infra fill:#e5e7eb,stroke:#6b7280,color:#000
+    classDef entry fill:#fce7f3,stroke:#db2777,color:#000
+    classDef future stroke-dasharray: 5 5,opacity:0.6
+
+    class L_PORT,ORCH,NPROV,MPORT,ADMREPO,CHREPO,SREPO,PREPO,HSREPO port
+    class L_ADAPTER,MADP,DRAR,ADMSQL,ADMNODB,CHSQL,SSQL,CRAFTY,GRPC,LOCAL,ZT,TS,PUB,LAN,NSQL adapter
+    class L_REGISTRY,MREG,ACCREG,REG,NREG registry
+    class L_SERVICE,BCAST,AUTHZ,SSVC,NSVC service
+    class L_EXTERNAL,DC,TG,EM,MX,SL,WA,CRAFTY_SVC,AGENT,MC,ZT_API,TS_API external
+    class L_INFRA,RCONLIB,PROPLIB,BUS,ROUTES,CFG,DB,LOG infra
+    class L_ENTRY,ROOT,DAEMON,CLI,HTTPAPP,CATALOG,DISPATCHER entry
+    class L_FUTURE,GRPC,LOCAL,AGENT future
