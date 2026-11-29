@@ -10,25 +10,14 @@ import type {
 	PortReservationRepository,
 } from "../ports/port-reservation-repository";
 
-export type PortRequest =
-	| {
-			purpose: PortPurpose;
-			protocol: PortProtocol;
-			mode: "allocated";
-			range: PortRange;
-	  }
-	| {
-			purpose: PortPurpose;
-			protocol: PortProtocol;
-			mode: "shared";
-			port: number;
-	  };
+export type PortRequest = {
+	purpose: PortPurpose;
+	protocol: PortProtocol;
+	range: PortRange;
+};
 
 export class PortAllocator {
-	constructor(
-		private readonly reservations: PortReservationRepository,
-		private readonly sharedPorts: ReadonlySet<number>,
-	) {}
+	constructor(private readonly reservations: PortReservationRepository) {}
 
 	async reserve(
 		serverId: string,
@@ -37,10 +26,7 @@ export class PortAllocator {
 		const ports: Partial<Record<PortPurpose, number>> = {};
 		try {
 			for (const request of requests) {
-				ports[request.purpose] =
-					request.mode === "shared"
-						? request.port
-						: await this.reserveOne(serverId, request);
+				ports[request.purpose] = await this.reserveOne(serverId, request);
 			}
 		} catch (error) {
 			await this.reservations.releaseServer(serverId);
@@ -62,12 +48,12 @@ export class PortAllocator {
 
 	private async reserveOne(
 		serverId: string,
-		request: Extract<PortRequest, { mode: "allocated" }>,
+		request: PortRequest,
 	): Promise<number> {
 		const reserved = await this.reservations.reservedPorts();
 
 		for (let port = request.range.min; port <= request.range.max; port++) {
-			if (reserved.has(port) || this.sharedPorts.has(port)) continue;
+			if (reserved.has(port)) continue;
 			if (
 				await this.reservations.tryReserve({
 					port,

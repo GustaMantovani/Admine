@@ -18,14 +18,4 @@ export class GameTypeRegistry {
 	list(): GameType[] {
 		return [...this.types.values()];
 	}
-
-	sharedPorts(): Set<number> {
-		return new Set(
-			this.list().flatMap((type) =>
-				type.ports.flatMap((spec) =>
-					spec.mode === "shared" ? [spec.port] : [],
-				),
-			),
-		);
-	}
 }

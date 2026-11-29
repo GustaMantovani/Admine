@@ -8,7 +8,6 @@ import {
 	InvalidServerName,
 	NotApplicable,
 	ServerNameTaken,
-	SharedPortBusy,
 	UnsupportedGameType,
 } from "../domain/errors";
 import type {
@@ -154,8 +153,6 @@ export class ServersService {
 		const record = await this.registry.get(nameOrId);
 		const reservations = await this.portAllocator.reservationsOf(record.id);
 		const ports = reservations.map(({ port, purpose }) => ({ port, purpose }));
-		if (!ports.some((entry) => entry.purpose === "game"))
-			ports.unshift({ port: record.gamePort, purpose: "game" });
 
 		return { ...(await this.overview(record)), ports };
 	}
@@ -170,9 +167,7 @@ export class ServersService {
 	}
 
 	async start(nameOrId: string): Promise<void> {
-		const record = await this.registry.get(nameOrId);
-		await this.ensureSharedPortFree(record);
-		await this.orchestrator.start(toTarget(record));
+		await this.orchestrator.start(await this.target(nameOrId));
 	}
 
 	async stop(nameOrId: string): Promise<void> {
@@ -180,9 +175,7 @@ export class ServersService {
 	}
 
 	async restart(nameOrId: string): Promise<void> {
-		const record = await this.registry.get(nameOrId);
-		await this.ensureSharedPortFree(record);
-		await this.orchestrator.restart(toTarget(record));
+		await this.orchestrator.restart(await this.target(nameOrId));
 	}
 
 	async kill(nameOrId: string): Promise<void> {
@@ -332,42 +325,20 @@ export class ServersService {
 	private portRequestsFor(type: GameTypeId): PortRequest[] {
 		const overrides = this.rangeOverrides[type] ?? {};
 		const gamePorts = this.gameTypes.get(type).ports.map(
-			(spec): PortRequest =>
-				spec.mode === "shared"
-					? spec
-					: {
-							purpose: spec.purpose,
-							protocol: spec.protocol,
-							mode: "allocated",
-							range: overrides[spec.purpose] ?? spec.defaultRange,
-						},
+			(spec): PortRequest => ({
+				purpose: spec.purpose,
+				protocol: spec.protocol,
+				range: overrides[spec.purpose] ?? spec.defaultRange,
+			}),
 		);
 		const orchestratorPorts = this.orchestrator.portsFor(type).map(
 			(request): PortRequest => ({
 				purpose: request.purpose,
 				protocol: request.protocol,
-				mode: "allocated",
 				range: overrides[request.purpose] ?? request.defaultRange,
 			}),
 		);
 		return [...gamePorts, ...orchestratorPorts];
-	}
-
-	private async ensureSharedPortFree(record: ServerRecord): Promise<void> {
-		const shared = this.gameTypes
-			.get(record.type)
-			.ports.some((spec) => spec.purpose === "game" && spec.mode === "shared");
-		if (!shared) return;
-
-		const others = (await this.registry.list()).filter(
-			(other) => other.id !== record.id && other.gamePort === record.gamePort,
-		);
-		for (const other of others) {
-			if ((await this.statusOf(other)).status === "on")
-				throw new SharedPortBusy(
-					`${other.name} is already running on port ${record.gamePort}; stop it before starting ${record.name}`,
-				);
-		}
 	}
 
 	private async overview(record: ServerRecord): Promise<ServerOverview> {

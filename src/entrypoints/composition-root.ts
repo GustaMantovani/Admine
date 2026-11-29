@@ -30,9 +30,9 @@ import {
 	serversMigrations,
 	toTypeDefaults,
 } from "../modules/servers";
-import { loadConfigFile } from "../shared/config";
-import { openDatabase } from "../shared/db/database";
-import { runMigrations } from "../shared/db/migration-runner";
+import { loadConfigFile } from "../platform/config";
+import { openDatabase } from "../platform/db/database";
+import { runMigrations } from "../platform/db/migration-runner";
 
 export const DEFAULT_CONFIG_PATH = "./config/admine.toml";
 
@@ -81,7 +81,6 @@ export async function buildApp(configPath = DEFAULT_CONFIG_PATH): Promise<App> {
 	]);
 	const portAllocator = new PortAllocator(
 		new SqlitePortReservationRepository(db),
-		gameTypes.sharedPorts(),
 	);
 	const rangeOverrides = config.servers.ports;
 

@@ -3,7 +3,11 @@ import type { GameProperties, GameType } from "./game-type";
 export class HytaleGame implements GameType {
 	readonly id = "hytale";
 	readonly ports = [
-		{ purpose: "game", protocol: "udp", mode: "shared", port: 5520 },
+		{
+			purpose: "game",
+			protocol: "udp",
+			defaultRange: { min: 5520, max: 5999 },
+		},
 	] as const;
 	readonly accepts = { version: false, memory: true };
 	readonly requiresEulaAcceptance = false;

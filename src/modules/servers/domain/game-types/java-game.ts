@@ -1,6 +1,6 @@
 import type { ServerPorts } from "../port-purpose";
 import type { GameProperties, GameType } from "./game-type";
-import { mergeIntoPropertiesFile } from "./properties-file";
+import { mergeIntoPropertiesFile } from "./properties-config";
 
 export class JavaGame implements GameType {
 	readonly id = "java";
@@ -8,7 +8,6 @@ export class JavaGame implements GameType {
 		{
 			purpose: "game",
 			protocol: "tcp",
-			mode: "allocated",
 			defaultRange: { min: 25565, max: 25999 },
 		},
 	] as const;

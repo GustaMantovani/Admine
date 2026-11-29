@@ -1,7 +1,7 @@
 import { InvalidServerPorts } from "../errors";
 import type { ServerPorts } from "../port-purpose";
 import type { GameProperties, GameType } from "./game-type";
-import { mergeIntoPropertiesFile } from "./properties-file";
+import { mergeIntoPropertiesFile } from "./properties-config";
 
 export class BedrockGame implements GameType {
 	readonly id = "bedrock";
@@ -9,13 +9,11 @@ export class BedrockGame implements GameType {
 		{
 			purpose: "game",
 			protocol: "udp",
-			mode: "allocated",
 			defaultRange: { min: 19132, max: 19999 },
 		},
 		{
 			purpose: "gameV6",
 			protocol: "udp",
-			mode: "allocated",
 			defaultRange: { min: 19132, max: 19999 },
 		},
 	] as const;

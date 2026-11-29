@@ -1,4 +1,4 @@
-import type { ModuleMigrations } from "../../shared/db/migration-runner";
+import type { ModuleMigrations } from "../../platform/db/migration-runner";
 import recordsMigration from "./migrations/001_records.sql" with {
 	type: "text",
 };

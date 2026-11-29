@@ -10,19 +10,11 @@ export type GameTypeId = (typeof GAME_TYPE_IDS)[number];
 
 export type GameProperties = Record<string, string | number | boolean>;
 
-export type GamePortSpec =
-	| {
-			purpose: PortPurpose;
-			protocol: PortProtocol;
-			mode: "allocated";
-			defaultRange: PortRange;
-	  }
-	| {
-			purpose: PortPurpose;
-			protocol: PortProtocol;
-			mode: "shared";
-			port: number;
-	  };
+export type GamePortSpec = {
+	purpose: PortPurpose;
+	protocol: PortProtocol;
+	defaultRange: PortRange;
+};
 
 export interface GameType {
 	readonly id: GameTypeId;
