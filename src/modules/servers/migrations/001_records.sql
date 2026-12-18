@@ -7,6 +7,7 @@ CREATE TABLE servers_records (
 	max_memory INTEGER,
 	orchestrator_ref TEXT NOT NULL UNIQUE,
 	game_port INTEGER NOT NULL,
+	state TEXT NOT NULL DEFAULT 'active' CHECK (state IN ('active', 'missing')),
 	created_at TEXT NOT NULL
 );
 

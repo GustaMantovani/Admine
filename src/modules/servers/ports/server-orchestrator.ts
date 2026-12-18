@@ -1,4 +1,5 @@
 import type { BunFile } from "bun";
+import type { Unsubscribe } from "../../../platform/events/event-bus";
 import type { CreateServerSpec } from "../domain/create-server-spec";
 import type {
 	CommandOutput,
@@ -6,6 +7,7 @@ import type {
 	GameServerFileDownload,
 	GameServerFileEntry,
 	GameServerStats,
+	ServerStatus,
 } from "../domain/game-server";
 import type {
 	GameProperties,
@@ -17,17 +19,25 @@ import type {
 	PortRange,
 	ServerPorts,
 } from "../domain/port-purpose";
+import type { ServerStatusChangeListener } from "../domain/server-status-change";
 
 export type OrchestratorRef = string;
 
 export type OrchestratorTarget = { ref: OrchestratorRef; type: GameTypeId };
 
-export type OrchestratorCapability = "files" | "backup" | "update";
+export type OrchestratorCapability = "files" | "backup" | "update" | "clone";
 
 export type OrchestratorPortRequest = {
 	purpose: PortPurpose;
 	protocol: PortProtocol;
 	defaultRange: PortRange;
+};
+
+export type OrchestratorServerSummary = {
+	ref: OrchestratorRef;
+	name: string;
+	type?: GameTypeId;
+	ports?: Partial<ServerPorts>;
 };
 
 export interface ServerOrchestrator {
@@ -37,6 +47,8 @@ export interface ServerOrchestrator {
 	propertiesFor(type: GameTypeId, ports: ServerPorts): GameProperties;
 	create(spec: CreateServerSpec): Promise<OrchestratorRef>;
 	delete(target: OrchestratorTarget, removeFiles: boolean): Promise<void>;
+	list(): Promise<OrchestratorServerSummary[]>;
+	status(target: OrchestratorTarget): Promise<ServerStatus>;
 	stats(target: OrchestratorTarget): Promise<GameServerStats>;
 	logs(target: OrchestratorTarget): Promise<string[]>;
 	start(target: OrchestratorTarget): Promise<void>;
@@ -58,6 +70,7 @@ export interface ServerOrchestrator {
 		path: string,
 		content: string,
 	): Promise<void>;
+	onStatusChange(listener: ServerStatusChangeListener): Unsubscribe;
 }
 
 export interface FileCapability {
@@ -104,6 +117,13 @@ export interface UpdateCapability {
 	update(target: OrchestratorTarget): Promise<void>;
 }
 
+export interface CloneCapability {
+	clone(
+		source: OrchestratorTarget,
+		spec: CreateServerSpec,
+	): Promise<OrchestratorRef>;
+}
+
 export function hasFiles(
 	orchestrator: ServerOrchestrator,
 ): orchestrator is ServerOrchestrator & FileCapability {
@@ -120,4 +140,10 @@ export function hasUpdate(
 	orchestrator: ServerOrchestrator,
 ): orchestrator is ServerOrchestrator & UpdateCapability {
 	return orchestrator.capabilities.has("update");
+}
+
+export function hasClone(
+	orchestrator: ServerOrchestrator,
+): orchestrator is ServerOrchestrator & CloneCapability {
+	return orchestrator.capabilities.has("clone");
 }

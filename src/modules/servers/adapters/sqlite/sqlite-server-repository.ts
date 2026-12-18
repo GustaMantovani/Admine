@@ -1,5 +1,5 @@
 import type { Database } from "bun:sqlite";
-import type { ServerRecord } from "../../domain/game-server";
+import type { ServerRecord, ServerState } from "../../domain/game-server";
 import type { GameTypeId } from "../../domain/game-types/game-type";
 import type { ServerRepository } from "../../ports/server-repository";
 
@@ -12,6 +12,7 @@ type Row = {
 	max_memory: number | null;
 	orchestrator_ref: string;
 	game_port: number;
+	state: string;
 	created_at: string;
 };
 
@@ -22,8 +23,8 @@ export class SqliteServerRepository implements ServerRepository {
 		this.db
 			.query(
 				`INSERT INTO servers_records
-					(id, name, type, version, min_memory, max_memory, orchestrator_ref, game_port, created_at)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+					(id, name, type, version, min_memory, max_memory, orchestrator_ref, game_port, state, created_at)
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			)
 			.run(
 				record.id,
@@ -34,6 +35,7 @@ export class SqliteServerRepository implements ServerRepository {
 				record.memory?.maximum ?? null,
 				record.orchestratorRef,
 				record.gamePort,
+				record.state,
 				record.createdAt,
 			);
 	}
@@ -52,11 +54,19 @@ export class SqliteServerRepository implements ServerRepository {
 		return row ? toRecord(row) : undefined;
 	}
 
+	async findByOrchestratorRef(ref: string): Promise<ServerRecord | undefined> {
+		throw new Error("Not implemented");
+	}
+
 	async list(): Promise<ServerRecord[]> {
 		const rows = this.db
 			.query("SELECT * FROM servers_records ORDER BY created_at")
 			.all() as Row[];
 		return rows.map(toRecord);
+	}
+
+	async updateState(id: string, state: ServerState): Promise<void> {
+		throw new Error("Not implemented");
 	}
 
 	async delete(id: string): Promise<void> {
@@ -76,6 +86,7 @@ function toRecord(row: Row): ServerRecord {
 				: undefined,
 		orchestratorRef: row.orchestrator_ref,
 		gamePort: row.game_port,
+		state: row.state as ServerState,
 		createdAt: row.created_at,
 	};
 }

@@ -1,4 +1,8 @@
 import type { BunFile } from "bun";
+import type {
+	EventPublisher,
+	Unsubscribe,
+} from "../../../platform/events/event-bus";
 import type { TypeDefaults } from "../config";
 import type { CreateServerSpec } from "../domain/create-server-spec";
 import {
@@ -10,6 +14,7 @@ import {
 	ServerNameTaken,
 	UnsupportedGameType,
 } from "../domain/errors";
+import type { ServerEvent } from "../domain/events";
 import type {
 	CommandOutput,
 	GameServerFile,
@@ -26,6 +31,7 @@ import type {
 	GameTypeId,
 } from "../domain/game-types/game-type";
 import type { PortPurpose, PortRange } from "../domain/port-purpose";
+import type { ServerStatusChange } from "../domain/server-status-change";
 import {
 	type FileCapability,
 	hasBackup,
@@ -36,12 +42,22 @@ import {
 } from "../ports/server-orchestrator";
 import type { GameTypeRegistry } from "./game-type-registry";
 import type { PortAllocator, PortRequest } from "./port-allocator";
+import type {
+	AdoptServerInput,
+	Reconciliation,
+	ReconciliationReport,
+} from "./reconciliation";
 import type { ServerRegistry } from "./server-registry";
 
 export type CreateServerInput = {
 	name?: string;
 	type?: GameTypeId;
 	version?: string;
+};
+
+export type CloneServerInput = {
+	source: string;
+	name?: string;
 };
 
 export type PortRangeOverrides = Partial<
@@ -61,7 +77,13 @@ export class ServersService {
 		},
 		private readonly rangeOverrides: PortRangeOverrides,
 		private readonly generateName: () => string,
+		private readonly reconciliation: Reconciliation,
+		private readonly events: EventPublisher<ServerEvent>,
 	) {}
+
+	watchStatusChanges(): Unsubscribe {
+		throw new Error("Not implemented");
+	}
 
 	async create(input: CreateServerInput): Promise<ServerRecord> {
 		const type = input.type ?? this.defaults.type;
@@ -119,6 +141,7 @@ export class ServersService {
 				memory,
 				orchestratorRef: ref,
 				gamePort: ports.game,
+				state: "active",
 				createdAt: new Date().toISOString(),
 			};
 
@@ -155,6 +178,10 @@ export class ServersService {
 		const ports = reservations.map(({ port, purpose }) => ({ port, purpose }));
 
 		return { ...(await this.overview(record)), ports };
+	}
+
+	async status(nameOrId: string): Promise<ServerStatus> {
+		throw new Error("Not implemented");
 	}
 
 	async stats(nameOrId: string): Promise<GameServerStats> {
@@ -205,6 +232,22 @@ export class ServersService {
 		const orchestrator = this.orchestrator;
 		if (!hasUpdate(orchestrator)) throw notSupported("update");
 		await orchestrator.update(await this.target(nameOrId));
+	}
+
+	async clone(input: CloneServerInput): Promise<ServerRecord> {
+		throw new Error("Not implemented");
+	}
+
+	async reconcile(): Promise<ReconciliationReport> {
+		return this.reconciliation.reconcile();
+	}
+
+	async adopt(input: AdoptServerInput): Promise<ServerRecord> {
+		return this.reconciliation.adopt(input);
+	}
+
+	async forget(nameOrId: string): Promise<ServerRecord> {
+		return this.reconciliation.forget(nameOrId);
 	}
 
 	async delete(nameOrId: string, removeFiles: boolean): Promise<ServerRecord> {
@@ -301,6 +344,10 @@ export class ServersService {
 			throw new InvalidFile(`File ${file.name} doesn't exist`);
 		if (file.size === 0) throw new InvalidFile(`File ${file.name} is empty`);
 		return this.files().uploadFile(await this.target(nameOrId), path, file);
+	}
+
+	private async handleStatusChange(change: ServerStatusChange): Promise<void> {
+		throw new Error("Not implemented");
 	}
 
 	private async applyConfig(

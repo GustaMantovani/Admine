@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { BunFile } from "bun";
 import pLimit from "p-limit";
 import type { RconClient } from "../../../../lib/rcon";
+import type { Unsubscribe } from "../../../../platform/events/event-bus";
 import type { CreateServerSpec } from "../../domain/create-server-spec";
 import {
 	InvalidServerPorts,
@@ -13,6 +14,7 @@ import type {
 	GameServerFileDownload,
 	GameServerFileEntry,
 	GameServerStats,
+	ServerStatus,
 } from "../../domain/game-server";
 import type {
 	GameProperties,
@@ -20,11 +22,16 @@ import type {
 } from "../../domain/game-types/game-type";
 import type { ServerPorts } from "../../domain/port-purpose";
 import type {
+	ServerStatusChange,
+	ServerStatusChangeListener,
+} from "../../domain/server-status-change";
+import type {
 	BackupCapability,
 	FileCapability,
 	OrchestratorCapability,
 	OrchestratorPortRequest,
 	OrchestratorRef,
+	OrchestratorServerSummary,
 	OrchestratorTarget,
 	ServerOrchestrator,
 	UpdateCapability,
@@ -64,6 +71,7 @@ export class CraftyServerOrchestrator
 		"update",
 	]);
 	private readonly limit: ReturnType<typeof pLimit>;
+	private readonly statusListeners = new Set<ServerStatusChangeListener>();
 
 	constructor(
 		private readonly api: CraftyApiClient,
@@ -130,6 +138,22 @@ export class CraftyServerOrchestrator
 		const result = await this.api.deleteServer(target.ref, removeFiles);
 		this.throwIfFailed(result, `delete server ${target.ref}`);
 		this.rconRepository.delete(target.ref);
+	}
+
+	async list(): Promise<OrchestratorServerSummary[]> {
+		throw new Error("Not implemented");
+	}
+
+	async status(target: OrchestratorTarget): Promise<ServerStatus> {
+		throw new Error("Not implemented");
+	}
+
+	onStatusChange(listener: ServerStatusChangeListener): Unsubscribe {
+		throw new Error("Not implemented");
+	}
+
+	notifyStatusChange(change: ServerStatusChange): void {
+		throw new Error("Not implemented");
 	}
 
 	async stats(target: OrchestratorTarget): Promise<GameServerStats> {

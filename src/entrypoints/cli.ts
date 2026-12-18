@@ -1,7 +1,8 @@
 import path from "node:path";
 import { z } from "zod";
 import { GAME_TYPE_IDS } from "../modules/servers";
-import { buildApp } from "./composition-root";
+import { runMigrations } from "../platform/db/migration-runner";
+import { buildApp, MIGRATIONS } from "./composition-root";
 
 let argCounter = 2;
 function getNextStdinArg(): string | undefined {
@@ -87,7 +88,8 @@ if (command === undefined || command === "help") {
 	process.exit(0);
 }
 
-const { servers } = await buildApp();
+const { db, servers } = await buildApp();
+runMigrations(db, MIGRATIONS);
 
 const commands: Record<Exclude<CliCommand, "help">, () => Promise<void>> = {
 	create: async () => {

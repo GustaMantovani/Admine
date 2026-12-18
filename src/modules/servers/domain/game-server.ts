@@ -2,6 +2,9 @@ import type { ServerMemory } from "./create-server-spec";
 import type { GameTypeId } from "./game-types/game-type";
 import type { PortPurpose } from "./port-purpose";
 
+export const SERVER_STATES = ["active", "missing"] as const;
+export type ServerState = (typeof SERVER_STATES)[number];
+
 export type ServerRecord = {
 	id: string;
 	name: string;
@@ -10,6 +13,7 @@ export type ServerRecord = {
 	memory?: ServerMemory;
 	orchestratorRef: string;
 	gamePort: number;
+	state: ServerState;
 	createdAt: string;
 };
 

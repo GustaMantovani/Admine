@@ -13,11 +13,15 @@
 	},
 	"scripts": {
 		"cli": "bun run src/entrypoints/cli.ts",
+		"daemon": "bun run src/entrypoints/daemon.ts",
+		"test": "bun test",
+		"typecheck": "tsc --noEmit -p .",
 		"lint": "biome check .",
 		"lint:fix": "biome check --write --unsafe .",
 		"format": "biome format --write ."
 	},
 	"dependencies": {
+		"hono": "^4.13.23",
 		"lodash": "^4.18.1",
 		"p-limit": "^7.3.3",
 		"properties-file": "^5.0.7",

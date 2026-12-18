@@ -1,5 +1,5 @@
 import { ServerNotFound } from "../domain/errors";
-import type { ServerRecord } from "../domain/game-server";
+import type { ServerRecord, ServerState } from "../domain/game-server";
 import type { ServerRepository } from "../ports/server-repository";
 
 export class ServerRegistry {
@@ -14,6 +14,10 @@ export class ServerRegistry {
 		return record;
 	}
 
+	async findByOrchestratorRef(ref: string): Promise<ServerRecord | undefined> {
+		throw new Error("Not implemented");
+	}
+
 	async isNameTaken(name: string): Promise<boolean> {
 		return (await this.repository.findByName(name)) !== undefined;
 	}
@@ -24,6 +28,10 @@ export class ServerRegistry {
 
 	async add(record: ServerRecord): Promise<void> {
 		await this.repository.insert(record);
+	}
+
+	async setState(id: string, state: ServerState): Promise<void> {
+		throw new Error("Not implemented");
 	}
 
 	async remove(id: string): Promise<void> {

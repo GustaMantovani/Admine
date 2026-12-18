@@ -41,6 +41,7 @@ export const CraftyConfigSchema = z.object({
 	webhooks: z
 		.object({
 			enabled: z.boolean().default(true),
+			secret: z.string().min(16).optional(),
 			urls: z
 				.partialRecord(z.enum(CRAFTY_WEBHOOK_TRIGGERS), z.url())
 				.default({}),

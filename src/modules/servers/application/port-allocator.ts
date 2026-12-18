@@ -38,6 +38,13 @@ export class PortAllocator {
 		return ports as ServerPorts;
 	}
 
+	async reserveExact(
+		serverId: string,
+		reservations: readonly Omit<PortReservation, "serverId">[],
+	): Promise<ServerPorts> {
+		throw new Error("Not implemented");
+	}
+
 	async release(serverId: string): Promise<void> {
 		await this.reservations.releaseServer(serverId);
 	}
